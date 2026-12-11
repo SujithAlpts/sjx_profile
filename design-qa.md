@@ -2,50 +2,53 @@
 
 ## Comparison setup
 
-- Source visual truth: `/Users/motocox-app/.codex/generated_images/01a256e6-10dd-7e71-afbd-c9fa6139ef41/exec-2b22f3c0-2b01-46de-8dda-2a565464d960.png` (selected second image from the latest suggestion set; 1024 × 1536 px).
-- Implementation capture: in-app browser at `http://localhost:5173/`, screenshot shown during this review; no persistent screenshot file path is exposed by the browser capture tool.
-- Implementation viewport: 1337 × 979 CSS px at device pixel ratio 2 (captured bitmap 1337 × 979 px).
-- State: desktop homepage, initial scroll position; live API connected, but it has no published projects, articles, or services.
-- The reference is a full-page portrait mock while the browser capture is a viewport. The comparison focused on the shared top-of-home composition and checked the lower sections separately in the rendered browser.
+- Source visual truth: `/Users/motocox-app/.codex/generated_images/01a256e6-10dd-7e71-afbd-c9fa6139ef41/exec-9ce46833-6003-4a25-ac11-a32a9051e8ae.png` (selected option 1; 1448 × 1086 px).
+- Implementation capture: rendered in the in-app browser at `http://localhost:5174/`; the browser capture is visible in this review thread, but the capture tool does not expose a persistent screenshot file path.
+- Implementation viewport: 1280 × 720 CSS px.
+- State: homepage, initial scroll position; connected to the live API, which currently reports no published projects, articles, or services.
 
 ## Visual findings
 
-- No actionable P0, P1, or P2 issues found in the reviewed state.
-- The hero keeps the reference's oversized plum typography, orange marker accent, large illustrated hero area, and two-action hierarchy.
-- The project cards, service rows, journal list, contact banner, and navigation keep the reference's pink, plum, lavender, and orange palette and editorial neo-brutalist treatment.
-- The implementation adds working routes, content loading states, a category filter, and a contact form while preserving the reference's visual hierarchy.
-- Mobile review at 390 × 844 CSS px confirmed that the navigation collapses into a working menu and the contact form stacks into one column.
-- The live API endpoints all returned HTTP 200 with empty `data` arrays. The homepage therefore shows empty states and a note to publish content; sample content remains available if the API later becomes unavailable.
+- No actionable P0, P1, or P2 issues found in the reviewed desktop homepage.
+- The page follows option 1's high contrast black and white palette with neon-lime highlights, generous white space, oversized hero headline, tilted floating preview card, and offset black hero panel.
+- The hero copy and CTA hierarchy remain clear at 1280 × 720; the screenshot shows the complete first-screen composition.
+- Featured work cards, About imagery, and the hero preview use custom generated monochrome imagery with lime accents.
+- Scroll reveal motion and subtle floating/hover motion complement the reference animation. Reduced-motion preferences are honored.
+- The existing API-connected empty states are shown when the live lists have no published content; the hero preview remains an illustrative placeholder rather than claiming to be a published project.
 
 ## Interaction checks
 
-- Navigation opened Home, Projects, Project detail, Journal, Article detail, Services, About, and Contact.
-- Selecting “Product tool” reduced the project list from three items to one.
-- Mobile menu expanded and exposed the page links.
-- The contact form fields and enquiry-type options rendered; no enquiry was submitted during review.
-- Browser console showed no errors.
-- Live API reads verified through the Vite development proxy: `/projects`, `/articles`, and `/services` each returned HTTP 200. The production API allows `https://sjxtec.online`; local development uses the Vite proxy because localhost is not an allowed direct CORS origin.
-- The enquiry endpoint was not submitted, so no test enquiry was saved.
+- Work, Journal, Services, About, and Contact navigation routes were opened during the review.
+- The homepage was refreshed at `http://localhost:5174/` after the final hero styling changes.
+- No contact form was submitted.
 
 ## Fidelity surfaces
 
-- Typography: bold geometric display type and readable sans-serif body copy preserve the selected mock's hierarchy.
-- Layout rhythm: wide hero, three-column project cards, divided service and journal sections, and dark contact banner follow the reference structure.
-- Colors: pale pink page surface, dark plum text, orange emphasis, and lavender details align with the reference palette.
-- Imagery: custom generated raster illustrations are used for the hero and all three project previews.
-- Copy: neutral editable sample content avoids fabricated work history, clients, or results.
+- Typography: large, geometric black display type with concise sans-serif body copy.
+- Layout: centered responsive content grid, broad hero, floating browser preview, and featured project cards.
+- Colors: white page surface, near-black panels and typography, and neon-lime calls to action and accents.
+- Motion: progressive scroll reveals and restrained card movement, with reduced-motion handling.
+- Content: API-backed lists retain empty states until content is published.
 
 ## Implementation checklist
 
-- [x] Responsive routes and navigation
-- [x] Projects, articles, and services API reads
-- [x] Contact enquiry POST form
-- [x] Editable sample fallback when the API is unavailable
+- [x] Selected option 1 visual direction implemented
+- [x] Responsive page styling and existing routes retained
+- [x] Live API reads and empty states retained
 - [x] Production build succeeds
 
 ## Follow-up polish
 
-- Replace sample projects, articles, profile copy, and `hello@example.com` with your real details.
-- Start the backend and configure `VITE_API_BASE_URL` to show live published content.
+- Publish your real projects, articles, and services through the backend to replace the empty states.
+- Review the page at phone width before publishing.
 
 **Final result:** passed
+
+## Admin route review
+
+- Route: `/admin`, entered directly; no public navigation link or CTA points to it.
+- Visual direction: follows the site's white, charcoal, and neon-lime palette with the same display/body typography. The manager has no entrance, scroll, or hover animation.
+- Browser capture: `http://127.0.0.1:5175/admin`, shown at 612 × 979 CSS px; the browser capture tool does not provide a persistent screenshot file path.
+- Interaction review used a temporary in-memory mock API on localhost: password session, create/list/delete for a temporary project, type tabs for articles/services, and explicit delete confirmation all worked. The temporary record was deleted from the mock. No live API or database records were changed.
+- Build: `npm run build` passed. Existing Sites worker checks passed (4/4). Backend source syntax checks passed.
+- Live readiness: local use needs the private values in `.env.local`; hosting needs matching server-side secrets. Deploy the backend list/delete changes before enabling production management.

@@ -31,6 +31,19 @@ npm run build
 
 The build uses the bundled Product Design prototype runtime for local preview and optional Sites hosting.
 
+## Private content manager
+
+The portfolio includes a direct `/admin` route, with no link to it in public navigation. It manages projects, articles, and services. Admin actions are sent through the same-origin `/admin-api` proxy; the API bearer key is only read by the local Vite server or the deployed site worker, never embedded in browser code. Sessions use an HttpOnly, SameSite cookie that expires after eight hours.
+
+For local admin use, create a private `.env.local` from `.env.example` and set:
+
+- `ADMIN_API_ORIGIN=https://sjxtec.online/api/v1` (or your backend API base)
+- `ADMIN_LOGIN_PASSWORD` to a private password at least 16 characters long
+- `ADMIN_API_KEY` to the backend's `ADMIN_API_KEY` value
+- `ADMIN_SESSION_SECRET` to a separate random secret at least 32 characters long
+
+Keep these settings out of source control and do not use the backend bearer key as the login password. For production, configure the same four values as private environment secrets on the host running `worker/index.js`. The backend must also be deployed with the new authenticated list/delete endpoints before production admin operations are available. The normal public portfolio reads do not require these admin secrets.
+
 ## Personalization to finish
 
 - Replace the sample project/article copy after publishing your real content through the API.

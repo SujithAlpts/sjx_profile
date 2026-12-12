@@ -364,6 +364,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .admin-field input, .admin-field textarea, .admin-field select, .admin-login-form input { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid #d0d0cc; border-radius: 2px; color: #111; background: #fff; font-size: 13px; font-weight: 400; }
 .admin-field textarea { resize: vertical; line-height: 1.55; }
 .admin-field-hint { color: #777; font-size: 10px; font-weight: 400; }
+.admin-image-upload { display: grid; gap: 8px; }
+.admin-image-upload input[type="file"] { min-height: 42px; padding: 8px; border: 1px dashed #aaa; background: #fff; }
+.admin-image-upload img { display: block; width: min(100%, 420px); max-height: 220px; object-fit: cover; border: 1px solid #d0d0cc; }
 .admin-field input:focus, .admin-field textarea:focus, .admin-field select:focus, .admin-login-form input:focus { border-color: #6d8b00; outline: 2px solid var(--lime); outline-offset: 1px; }
 .admin-check { display: flex; align-items: center; gap: 9px; min-height: 42px; color: #444; font-size: 12px; font-weight: 500; }
 .admin-check input { width: 17px; height: 17px; accent-color: #91b500; }
@@ -377,8 +380,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .admin-status { padding: 4px 7px; border-radius: 2px; color: #444; background: #ededeb; font-size: 8px; font-weight: 700; letter-spacing: .08em; }
 .status-published { color: #344800; background: #e8f4b9; }
 .status-archived { color: #555; background: #e8e8e8; }
-.admin-delete-button, .admin-delete-confirm { display: inline-flex; gap: 7px; align-items: center; min-height: 36px; padding: 0 11px; border: 1px solid #ddd; border-radius: 2px; color: #555; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
-.admin-delete-button:hover, .admin-delete-confirm:hover { color: #fff; border-color: #171717; background: #171717; }
+.admin-record-actions { display: flex; gap: 7px; align-items: center; flex: 0 0 auto; }
+.admin-edit-button, .admin-publish-button, .admin-delete-button, .admin-delete-confirm { display: inline-flex; gap: 7px; align-items: center; justify-content: center; min-height: 36px; padding: 0 11px; border: 1px solid #ddd; border-radius: 2px; color: #555; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.admin-edit-button:hover, .admin-delete-button:hover, .admin-delete-confirm:hover { color: #fff; border-color: #171717; background: #171717; }
+.admin-publish-button { color: #283500; border-color: #d4ed85; background: #eff9cf; }
+.admin-publish-button:hover { border-color: var(--lime); background: var(--lime); }
+.admin-publish-button:disabled { cursor: wait; opacity: .6; }
 .admin-confirm { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; color: #8d2626; font-size: 11px; font-weight: 700; }
 .admin-confirm .admin-quiet-button, .admin-delete-confirm { min-height: 34px; padding-inline: 10px; font-size: 10px; }
 .admin-delete-confirm { color: #fff; border-color: #991f1f; background: #991f1f; }

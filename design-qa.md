@@ -49,6 +49,6 @@
 - Route: `/admin`, entered directly; no public navigation link or CTA points to it.
 - Visual direction: follows the site's white, charcoal, and neon-lime palette with the same display/body typography. The manager has no entrance, scroll, or hover animation.
 - Browser capture: `http://127.0.0.1:5175/admin`, shown at 612 × 979 CSS px; the browser capture tool does not provide a persistent screenshot file path.
-- Interaction review used a temporary in-memory mock API on localhost: password session, create/list/delete for a temporary project, type tabs for articles/services, and explicit delete confirmation all worked. The temporary record was deleted from the mock. No live API or database records were changed.
+- Interaction review used a temporary in-memory mock API on localhost: password session, create/list/edit/publish/delete for temporary content, type tabs, and explicit delete confirmation all worked. The temporary mock record was removed when the mock server stopped. No live API or database records were changed.
 - Build: `npm run build` passed. Existing Sites worker checks passed (4/4). Backend source syntax checks passed.
 - Live readiness: local use needs the private values in `.env.local`; hosting needs matching server-side secrets. Deploy the backend list/delete changes before enabling production management.

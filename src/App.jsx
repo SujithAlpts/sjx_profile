@@ -7,7 +7,8 @@ import {
   Newspaper, Sparkle, X,
 } from '@phosphor-icons/react';
 
-const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+// In development, keep browser requests same-origin so Vite can proxy around the API's CORS policy.
+const API = import.meta.env.DEV ? '/api/v1' : (import.meta.env.VITE_API_BASE_URL || '/api/v1');
 const fallbackProjects = [
   { id: 'sample-1', title: 'A practical web application', slug: 'sample-web-application', summary: 'A useful digital product built around a clear, focused user need.', category: 'Web application', cover_image_url: '/assets/terrain-project.jpg', technologies: ['React', 'Node.js', 'API'] },
   { id: 'sample-2', title: 'A focused product tool', slug: 'sample-product-tool', summary: 'A considered interface that brings a complex workflow into focus.', category: 'Product tool', cover_image_url: '/assets/workspace-project.jpg', technologies: ['TypeScript', 'Product design'] },

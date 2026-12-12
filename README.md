@@ -21,7 +21,7 @@ cp .env.example .env
 npm run dev
 ```
 
-The default API path is `/api/v1`. During local development, Vite proxies that path to `https://sjxtec.online` so browser CORS rules do not block requests. On the production portfolio hosted at `https://sjxtec.online`, the same relative path calls the API directly. If the frontend is hosted on another domain, set `VITE_API_BASE_URL` to the full API URL and allow that frontend origin in the backend's `CORS_ORIGIN`.
+The default API path is `/api/v1`. During local development, the app always calls that same-origin path and Vite proxies it to `https://sjxtec.online`, so the browser does not make a cross-origin request. In production builds, `VITE_API_BASE_URL` can point to the full API URL when the frontend and API use different domains; the API must allow that frontend origin in its `CORS_ORIGIN`.
 
 ## Build
 
@@ -33,7 +33,7 @@ The build uses the bundled Product Design prototype runtime for local preview an
 
 ## Private content manager
 
-The portfolio includes a direct `/admin` route, with no link to it in public navigation. It manages projects, articles, and services. Admin actions are sent through the same-origin `/admin-api` proxy; the API bearer key is only read by the local Vite server or the deployed site worker, never embedded in browser code. Sessions use an HttpOnly, SameSite cookie that expires after eight hours.
+The portfolio includes a direct `/admin` route, with no link to it in public navigation. It manages projects, articles, and services, including editing existing records and publishing drafts. Admin actions are sent through the same-origin `/admin-api` proxy; the API bearer key is only read by the local Vite server or the deployed site worker, never embedded in browser code. Sessions use an HttpOnly, SameSite cookie that expires after eight hours.
 
 For local admin use, create a private `.env.local` from `.env.example` and set:
 
@@ -41,6 +41,8 @@ For local admin use, create a private `.env.local` from `.env.example` and set:
 - `ADMIN_LOGIN_PASSWORD` to a private password at least 16 characters long
 - `ADMIN_API_KEY` to the backend's `ADMIN_API_KEY` value
 - `ADMIN_SESSION_SECRET` to a separate random secret at least 32 characters long
+
+Project covers are selected as JPEG, PNG, or WebP files in the admin form (maximum 8 MB). The admin proxy uploads the image to the backend, which returns a `/uploads/projects/...` path saved in the project row. For local development, set the backend's `PROJECT_UPLOAD_DIR` to this app's `public/uploads/projects` folder. For production, the API and portfolio web server must share a persistent upload directory and the web server must expose it at `/uploads/projects/`; the static worker asset bundle cannot store uploads.
 
 Keep these settings out of source control and do not use the backend bearer key as the login password. For production, configure the same four values as private environment secrets on the host running `worker/index.js`. The backend must also be deployed with the new authenticated list/delete endpoints before production admin operations are available. The normal public portfolio reads do not require these admin secrets.
 

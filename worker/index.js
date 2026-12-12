@@ -44,6 +44,15 @@ async function handleAdmin(request, env, url) {
   if (!await validSession(token, sessionSecret)) return json(401, { message: 'Please sign in to the admin area.' });
   if (url.pathname === '/admin-api/session' && request.method === 'GET') return json(200, { authenticated: true });
 
+  if (url.pathname === '/admin-api/uploads/projects' && request.method === 'POST') {
+    if (!request.headers.get('content-type')?.startsWith('multipart/form-data;')) return json(415, { message: 'Send a project image upload.' });
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 9 * 1024 * 1024) return json(413, { message: 'The upload is too large.' });
+    return forward(env, '/admin/uploads/projects', 'POST', new Uint8Array(body), request.headers.get('content-type'));
+  }
+  const imageMatch = /^\/admin-api\/uploads\/projects\/([a-f0-9-]+\.(?:jpg|png|webp))$/i.exec(url.pathname);
+  if (imageMatch && request.method === 'DELETE') return forward(env, `/admin/uploads/projects/${imageMatch[1]}`, 'DELETE');
+
   const match = /^\/admin-api\/content\/(projects|articles|services)(?:\/(\d+))?$/.exec(url.pathname);
   if (!match) return json(404, { message: 'Admin route not found.' });
   const [, type, id] = match;
@@ -54,18 +63,19 @@ async function handleAdmin(request, env, url) {
     return forward(env, `/admin/content/${type}?${query}`, 'GET');
   }
   if (request.method === 'POST' && !id) return forward(env, `/${type}`, 'POST', await readJson(request));
+  if (request.method === 'PUT' && id) return forward(env, `/admin/content/${type}/${id}`, 'PUT', await readJson(request));
   if (request.method === 'DELETE' && id) return forward(env, `/admin/content/${type}/${id}`, 'DELETE');
   return json(405, { message: 'Method not allowed.' });
 }
 
-async function forward(env, path, method, body) {
+async function forward(env, path, method, body, contentType) {
   const origin = (env.ADMIN_API_ORIGIN || 'https://sjxtec.online/api/v1').replace(/\/$/, '');
   let response;
   try {
     response = await fetch(`${origin}${path}`, {
       method,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${env.ADMIN_API_KEY}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      headers: { Accept: 'application/json', Authorization: `Bearer ${env.ADMIN_API_KEY}`, ...(body ? { 'Content-Type': contentType || 'application/json' } : {}) },
+      ...(body ? { body: contentType ? body : JSON.stringify(body) } : {}),
     });
   } catch { return json(502, { message: 'Could not reach the portfolio API.' }); }
   return new Response(await response.text(), { status: response.status, headers: { 'Content-Type': response.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' } });

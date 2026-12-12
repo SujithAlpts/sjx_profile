@@ -60,6 +60,13 @@ async function handleRequest(req, url, env) {
   if (!validSession(token, sessionSecret)) return json(401, { message: 'Please sign in to the admin area.' });
   if (url.pathname === '/admin-api/session' && method === 'GET') return json(200, { authenticated: true });
 
+  if (url.pathname === '/admin-api/uploads/projects' && method === 'POST') {
+    if (!String(req.headers['content-type'] || '').startsWith('multipart/form-data;')) return json(415, { message: 'Send a project image upload.' });
+    return forward(env, '/admin/uploads/projects', 'POST', await readRawBody(req), req.headers['content-type']);
+  }
+  const imageMatch = /^\/admin-api\/uploads\/projects\/([a-f0-9-]+\.(?:jpg|png|webp))$/i.exec(url.pathname);
+  if (imageMatch && method === 'DELETE') return forward(env, `/admin/uploads/projects/${imageMatch[1]}`, 'DELETE');
+
   const match = /^\/admin-api\/content\/(projects|articles|services)(?:\/(\d+))?$/.exec(url.pathname);
   if (!match || !TYPES.has(match[1])) return json(404, { message: 'Admin route not found.' });
   const [, type, id] = match;
@@ -73,18 +80,22 @@ async function handleRequest(req, url, env) {
     const body = await readJson(req);
     return forward(env, `/${type}`, 'POST', body);
   }
+  if (method === 'PUT' && id) {
+    const body = await readJson(req);
+    return forward(env, `/admin/content/${type}/${id}`, 'PUT', body);
+  }
   if (method === 'DELETE' && id) return forward(env, `/admin/content/${type}/${id}`, 'DELETE');
   return json(405, { message: 'Method not allowed.' });
 }
 
-async function forward(env, path, method, body) {
+async function forward(env, path, method, body, contentType) {
   const origin = (env.ADMIN_API_ORIGIN || 'https://sjxtec.online/api/v1').replace(/\/$/, '');
   let response;
   try {
     response = await fetch(`${origin}${path}`, {
       method,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${env.ADMIN_API_KEY}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      headers: { Accept: 'application/json', Authorization: `Bearer ${env.ADMIN_API_KEY}`, ...(body ? { 'Content-Type': contentType || 'application/json' } : {}) },
+      ...(body ? { body: contentType ? body : JSON.stringify(body) } : {}),
     });
   } catch {
     return json(502, { message: 'Could not reach the portfolio API.' });
@@ -127,6 +138,17 @@ async function readJson(req) {
   for await (const chunk of req) chunks.push(chunk);
   const text = Buffer.concat(chunks).toString('utf8');
   try { return JSON.parse(text); } catch { throw Object.assign(new Error('Invalid JSON body.'), { status: 400 }); }
+}
+
+async function readRawBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 9 * 1024 * 1024) throw Object.assign(new Error('The upload is too large.'), { status: 413 });
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function json(status, value, extraHeaders = {}) {

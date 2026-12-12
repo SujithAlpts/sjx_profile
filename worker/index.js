@@ -4,20 +4,82 @@ const SESSION_SECONDS = 8 * 60 * 60;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
     if (url.pathname.startsWith('/admin-api/')) {
       try { return await handleAdmin(request, env, url); }
       catch (error) { return json(error.status || 500, { message: error.message || 'Admin request failed.' }); }
     }
 
-    const response = await env.ASSETS.fetch(request);
+    if (url.pathname === '/sitemap.xml' && request.method === 'GET') {
+      try {
+        const origin = (env.PUBLIC_API_ORIGIN || env.ADMIN_API_ORIGIN || 'https://sjxtec.online/api/v1').replace(/\/$/, '');
+        const [projects, articles] = await Promise.all(['projects', 'articles'].map(async (type) => {
+          const response = await fetch(`${origin}/${type}?page=1&limit=100`, { headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error('Could not refresh sitemap');
+          const body = await response.json();
+          return Array.isArray(body.data) ? body.data : [];
+        }));
+        const routes = ['/', '/work', '/journal', '/services', '/about', '/contact', ...projects.map((x) => `/work/${x.slug}`), ...articles.map((x) => `/journal/${x.slug}`)];
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((route) => `<url><loc>${url.origin}${route.replaceAll('&', '&amp;')}</loc></url>`).join('')}</urlset>`;
+        return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+      } catch { return env.ASSETS.fetch(request); }
+    }
+
     const acceptsHtml = request.headers.get('accept')?.includes('text/html');
-    if (response.status !== 404 || !acceptsHtml || !['GET', 'HEAD'].includes(request.method)) return response;
-    const indexUrl = new URL(request.url);
-    indexUrl.pathname = '/index.html';
-    indexUrl.search = '';
-    return env.ASSETS.fetch(new Request(indexUrl, request));
+    if (!acceptsHtml || !['GET', 'HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
+    const staticRoutes = new Set(['/', '/work', '/journal', '/services', '/about', '/contact', '/admin']);
+    if (staticRoutes.has(pathname)) {
+      const assetUrl = new URL(request.url);
+      assetUrl.pathname = pathname === '/' ? '/index.html' : `${pathname}/index.html`;
+      assetUrl.search = '';
+      return env.ASSETS.fetch(new Request(assetUrl, request));
+    }
+    const detail = /^\/(work|journal)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(pathname);
+    if (detail) return renderDynamicDetail(request, env, url, detail[1], detail[2]);
+
+    const notFoundUrl = new URL(request.url);
+    notFoundUrl.pathname = '/404.html'; notFoundUrl.search = '';
+    const notFound = await env.ASSETS.fetch(new Request(notFoundUrl, request));
+    return new Response(notFound.body, { status: 404, headers: notFound.headers });
   },
 };
+
+async function renderDynamicDetail(request, env, url, section, slug) {
+  const type = section === 'work' ? 'projects' : 'articles';
+  const apiOrigin = (env.PUBLIC_API_ORIGIN || env.ADMIN_API_ORIGIN || 'https://sjxtec.online/api/v1').replace(/\/$/, '');
+  let record;
+  try {
+    const response = await fetch(`${apiOrigin}/${type}/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Not found');
+    record = (await response.json()).data;
+    if (Array.isArray(record)) record = record[0];
+    if (!record || record.status === 'DRAFT') throw new Error('Not found');
+  } catch {
+    const assetUrl = new URL('/404.html', url.origin);
+    const missing = await env.ASSETS.fetch(new Request(assetUrl, request));
+    return new Response(missing.body, { status: 404, headers: missing.headers });
+  }
+  const shell = await env.ASSETS.fetch(new Request(new URL('/app-shell.html', url.origin), request));
+  if (!shell.ok) return env.ASSETS.fetch(request);
+  const project = type === 'projects';
+  const title = record.seo_title || `${record.title} | ${project ? 'Project' : 'Journal'} by Sujith Alpts`;
+  const description = record.seo_description || record.summary || record.excerpt || `${project ? 'Project' : 'Article'} by Sujith Alpts: ${record.title}.`;
+  const canonical = `${url.origin}/${section}/${slug}`;
+  const esc = (value) => String(value || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const schema = project
+    ? { '@context': 'https://schema.org', '@type': 'CreativeWork', name: record.title, description, url: canonical, author: { '@type': 'Person', name: 'Sujith Alpts', url: url.origin } }
+    : { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: record.title, description, url: canonical, author: { '@type': 'Person', name: record.author_name || 'Sujith Alpts', url: url.origin } };
+  const image = record.cover_image_url ? new URL(record.cover_image_url, url.origin).href : '';
+  const seoTags = `<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="index, follow"><link rel="canonical" href="${esc(canonical)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(canonical)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ''}<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`;
+  const body = project
+    ? `<main><article><a href="/work">All projects</a><h1>${esc(record.title)}</h1><p>${esc(record.summary)}</p>${image ? `<img src="${esc(image)}" alt="${esc(record.cover_image_alt || `${record.title} project preview`)}">` : ''}${record.problem_statement ? `<section><h2>The challenge</h2><p>${esc(record.problem_statement)}</p></section>` : ''}${record.solution_overview ? `<section><h2>The approach</h2><p>${esc(record.solution_overview)}</p></section>` : ''}</article></main>`
+    : `<main><article><a href="/journal">All writing</a><h1>${esc(record.title)}</h1><p>${esc(record.excerpt)}</p><div>${esc(record.body || record.excerpt)}</div></article></main>`;
+  const payload = JSON.stringify({ [`/${type}/${slug}`]: record }).replaceAll('<', '\\u003c');
+  const shellHtml = (await shell.text()).replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta\s+(?:name|property)="(?:description|robots|og:[^"]+|twitter:[^"]+)"[^>]*\/?\s*>/gi, '').replace(/<link\s+rel="canonical"[^>]*\/?\s*>/gi, '');
+  const html = shellHtml.replace('</head>', `${seoTags}</head>`)
+    .replace('<div id="root"></div>', `<div id="root">${body}</div><script>window.__SJX_PRERENDER_DATA__=${payload}</script>`);
+  return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });
+}
 
 async function handleAdmin(request, env, url) {
   if (request.headers.get('origin') && request.headers.get('origin') !== url.origin) return json(403, { message: 'Cross-origin admin request denied.' });
@@ -44,6 +106,9 @@ async function handleAdmin(request, env, url) {
   if (!await validSession(token, sessionSecret)) return json(401, { message: 'Please sign in to the admin area.' });
   if (url.pathname === '/admin-api/session' && request.method === 'GET') return json(200, { authenticated: true });
 
+  if (url.pathname === '/admin-api/contact-details' && request.method === 'GET') return forward(env, '/contact-details', 'GET');
+  if (url.pathname === '/admin-api/contact-details' && request.method === 'PUT') return forward(env, '/admin/contact-details', 'PUT', await readJson(request));
+
   if (url.pathname === '/admin-api/uploads/projects' && request.method === 'POST') {
     if (!request.headers.get('content-type')?.startsWith('multipart/form-data;')) return json(415, { message: 'Send a project image upload.' });
     const body = await request.arrayBuffer();
@@ -52,6 +117,14 @@ async function handleAdmin(request, env, url) {
   }
   const imageMatch = /^\/admin-api\/uploads\/projects\/([a-f0-9-]+\.(?:jpg|png|webp))$/i.exec(url.pathname);
   if (imageMatch && request.method === 'DELETE') return forward(env, `/admin/uploads/projects/${imageMatch[1]}`, 'DELETE');
+  if (url.pathname === '/admin-api/uploads/articles' && request.method === 'POST') {
+    if (!request.headers.get('content-type')?.startsWith('multipart/form-data;')) return json(415, { message: 'Send an article image upload.' });
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 9 * 1024 * 1024) return json(413, { message: 'The upload is too large.' });
+    return forward(env, '/admin/uploads/articles', 'POST', new Uint8Array(body), request.headers.get('content-type'));
+  }
+  const articleImageMatch = /^\/admin-api\/uploads\/articles\/([a-f0-9-]+\.(?:jpg|png|webp))$/i.exec(url.pathname);
+  if (articleImageMatch && request.method === 'DELETE') return forward(env, `/admin/uploads/articles/${articleImageMatch[1]}`, 'DELETE');
 
   const match = /^\/admin-api\/content\/(projects|articles|services)(?:\/(\d+))?$/.exec(url.pathname);
   if (!match) return json(404, { message: 'Admin route not found.' });

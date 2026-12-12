@@ -5,7 +5,8 @@ import { ArrowClockwise, LockKey, Plus, SignOut, Trash } from '@phosphor-icons/r
 const collections = {
   projects: { label: 'Projects', singular: 'project', fields: [
     ['title', 'Title', 'text', true], ['slug', 'Slug', 'text', true], ['summary', 'Summary', 'textarea', true],
-    ['category', 'Category', 'text'], ['cover_image_url', 'Cover image', 'image'], ['demo_url', 'Demo URL', 'url'],
+    ['seo_title', 'SEO title', 'text'], ['seo_description', 'SEO description', 'textarea'],
+    ['category', 'Category', 'text'], ['cover_image_url', 'Cover image', 'image'], ['cover_image_alt', 'Cover image description', 'text'], ['demo_url', 'Demo URL', 'url'],
     ['repository_url', 'Repository URL', 'url'], ['problem_statement', 'Problem statement', 'textarea'],
     ['solution_overview', 'Solution overview', 'textarea'], ['role_description', 'Your role', 'textarea'],
     ['case_study_content', 'Case study content', 'textarea'], ['technologies', 'Technologies (comma separated)', 'text'],
@@ -13,18 +14,25 @@ const collections = {
   ] },
   articles: { label: 'Articles', singular: 'article', fields: [
     ['title', 'Title', 'text', true], ['slug', 'Slug', 'text', true], ['excerpt', 'Excerpt', 'textarea', true],
-    ['body', 'Article body (Markdown)', 'textarea', true], ['cover_image_url', 'Cover image URL', 'url'],
+    ['body', 'Article body (Markdown)', 'textarea', true], ['cover_image_url', 'Cover image', 'article-image'],
     ['category_id', 'Category ID (optional)', 'number'], ['author_name', 'Author name', 'text'],
     ['tags', 'Tags (comma separated)', 'text'], ['seo_title', 'SEO title', 'text'],
     ['seo_description', 'SEO description', 'textarea'], ['status', 'Visibility', 'status'],
   ] },
   services: { label: 'Services', singular: 'service', fields: [
     ['title', 'Title', 'text', true], ['slug', 'Slug', 'text', true], ['summary', 'Summary', 'textarea', true],
+    ['seo_title', 'SEO title', 'text'], ['seo_description', 'SEO description', 'textarea'],
     ['description', 'Description', 'textarea', true], ['deliverables', 'Deliverables', 'textarea'],
     ['starting_price_text', 'Starting price text', 'text'], ['cta_label', 'Call to action label', 'text'],
     ['cta_url', 'Call to action URL', 'url'], ['display_order', 'Display order', 'number'], ['status', 'Visibility', 'status'],
   ] },
 };
+
+function adminImageUrl(value) {
+  if (!value || /^https?:\/\//i.test(value)) return value || '';
+  const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
+  return value.startsWith('/api/v1/') ? `${base}${value.slice('/api/v1'.length)}` : value;
+}
 
 export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -37,11 +45,17 @@ export default function AdminPage() {
   const [form, setForm] = useState({});
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState('');
+  const [inlineFiles, setInlineFiles] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [contactDetails, setContactDetails] = useState({ email_address: '', phone_number: '' });
+  const [contactLoading, setContactLoading] = useState(false);
+  const [contactSaving, setContactSaving] = useState(false);
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactError, setContactError] = useState('');
   const current = collections[type];
 
   useEffect(() => {
@@ -68,6 +82,15 @@ export default function AdminPage() {
     finally { setLoading(false); }
   }
 
+  async function refreshContactDetails() {
+    setContactLoading(true); setContactError('');
+    try {
+      const result = await request('/contact-details');
+      setContactDetails(result.data || { email_address: '', phone_number: '' });
+    } catch (reason) { setContactError(reason.message || 'Could not load contact details.'); }
+    finally { setContactLoading(false); }
+  }
+
   useEffect(() => {
     let active = true;
     request('/session').then(() => { if (active) setAuthenticated(true); }).catch((reason) => {
@@ -77,6 +100,17 @@ export default function AdminPage() {
     return () => { active = false; };
   }, []);
   useEffect(() => { if (authenticated) refresh(type); }, [authenticated, type]);
+  useEffect(() => { if (authenticated) refreshContactDetails(); }, [authenticated]);
+
+  async function saveContactDetails(event) {
+    event.preventDefault(); setContactSaving(true); setContactError(''); setContactMessage('');
+    try {
+      await request('/contact-details', { method: 'PUT', body: JSON.stringify(contactDetails) });
+      setContactMessage('Contact details saved.');
+      await refreshContactDetails();
+    } catch (reason) { setContactError(reason.message || 'Could not save contact details.'); }
+    finally { setContactSaving(false); }
+  }
 
   async function signIn(event) {
     event.preventDefault(); setSaving(true); setError('');
@@ -92,6 +126,7 @@ export default function AdminPage() {
 
   function addRecord() {
     setCoverFile(null);
+    setInlineFiles([]);
     setForm(Object.fromEntries(current.fields.map(([key]) => [key,
       key === 'status' ? 'DRAFT' : key === 'author_name' ? 'SJX' : key === 'cta_label' ? 'Discuss a project' : key === 'is_featured' ? false : key === 'display_order' ? '0' : '',
     ])));
@@ -123,33 +158,49 @@ export default function AdminPage() {
 
   function editRecord(record) {
     setCoverFile(null);
+    setInlineFiles([]);
     setForm(formFromRecord(record)); setEditingId(record.id); setShowForm(true); setError(''); setMessage('');
   }
 
   async function saveRecord(event) {
     event.preventDefault(); setSaving(true); setError(''); setMessage('');
+    const uploadedImages = [];
     try {
       const editing = editingId !== null;
       const path = editing ? `/content/${type}/${editingId}` : `/content/${type}`;
       const payload = payloadFromForm(form);
-      let uploadedImage;
       if (type === 'projects' && coverFile) {
         const upload = new FormData(); upload.append('file', coverFile);
         const result = await request('/uploads/projects', { method: 'POST', body: upload });
-        uploadedImage = result.data;
-        payload.cover_image_url = uploadedImage.url;
+        uploadedImages.push({ ...result.data, endpoint: '/uploads/projects' });
+        payload.cover_image_url = result.data.url;
       }
-      try {
-        await request(path, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(payload) });
-      } catch (reason) {
-        if (uploadedImage?.filename) await request(`/uploads/projects/${encodeURIComponent(uploadedImage.filename)}`, { method: 'DELETE' }).catch(() => {});
-        throw reason;
+      if (type === 'articles' && coverFile) {
+        const upload = new FormData(); upload.append('file', coverFile);
+        const result = await request('/uploads/articles', { method: 'POST', body: upload });
+        uploadedImages.push({ ...result.data, endpoint: '/uploads/articles' });
+        payload.cover_image_url = result.data.url;
       }
+      if (type === 'articles') {
+        for (const item of inlineFiles) {
+          const marker = `__SJX_INLINE_IMAGE_${item.id}__`;
+          if (!payload.body.includes(marker)) continue;
+          const upload = new FormData(); upload.append('file', item.file);
+          const result = await request('/uploads/articles', { method: 'POST', body: upload });
+          uploadedImages.push({ ...result.data, endpoint: '/uploads/articles' });
+          payload.body = payload.body.replaceAll(marker, result.data.url);
+        }
+      }
+      await request(path, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(payload) });
       setCoverFile(null);
+      setInlineFiles([]);
       setShowForm(false); setEditingId(null);
       setMessage(`${current.singular[0].toUpperCase()}${current.singular.slice(1)} ${editing ? 'updated' : 'saved'}.`);
       await refresh();
-    } catch (reason) { setError(reason.message || 'Could not save this record.'); }
+    } catch (reason) {
+      await Promise.all(uploadedImages.map((image) => request(`${image.endpoint}/${encodeURIComponent(image.filename)}`, { method: 'DELETE' }).catch(() => {})));
+      setError(reason.message || 'Could not save this record.');
+    }
     finally { setSaving(false); }
   }
 
@@ -185,13 +236,22 @@ export default function AdminPage() {
     <header className="admin-topbar"><Link className="admin-wordmark" to="/">Sujith<span>.</span> <small>CONTENT ADMIN</small></Link><div className="admin-top-actions"><Link to="/" className="admin-back-link">View portfolio ↗</Link><button type="button" className="admin-quiet-button" onClick={signOut}><SignOut size={17} /> Sign out</button></div></header>
     <section className="admin-heading"><div><span className="admin-kicker">PRIVATE CONTENT MANAGER</span><h1>Keep your work <span>in view.</span></h1><p>Add content to your portfolio or remove records you no longer need.</p></div><button type="button" className="button button-lime" onClick={addRecord}><Plus size={18} weight="bold" /> Add {current.singular}</button></section>
     <div className="admin-tabs" role="tablist" aria-label="Content type">{Object.entries(collections).map(([key, item]) => <button type="button" role="tab" aria-selected={type === key} className={type === key ? 'is-active' : ''} key={key} onClick={() => { setType(key); setShowForm(false); setCoverFile(null); setEditingId(null); setConfirming(null); setMessage(''); setError(''); }}>{item.label}</button>)}</div>
+    <section className="admin-panel admin-contact-details"><div className="admin-panel-heading"><div><span className="admin-kicker">PUBLIC PROFILE</span><h2>Contact details</h2></div><button type="button" className="admin-quiet-button" onClick={refreshContactDetails} disabled={contactLoading}><ArrowClockwise size={17} /> Refresh</button></div>
+      <p className="admin-contact-copy">These details power the public email and WhatsApp links on your contact page.</p>
+      {contactMessage && <div className="admin-success" role="status">{contactMessage}</div>}{contactError && <div className="admin-error" role="alert">{contactError}</div>}
+      {contactLoading ? <p className="admin-empty">Loading contact details…</p> : <form className="admin-contact-form" onSubmit={saveContactDetails}>
+        <label className="admin-field">Public email address<input type="email" autoComplete="email" maxLength="254" required value={contactDetails.email_address} onChange={(event) => setContactDetails({ ...contactDetails, email_address: event.target.value })} /></label>
+        <label className="admin-field">Phone / WhatsApp number<input type="tel" autoComplete="tel" maxLength="40" pattern="\+?[0-9][0-9\s().-]{6,38}" title="Use an international phone number with its country code." required value={contactDetails.phone_number} onChange={(event) => setContactDetails({ ...contactDetails, phone_number: event.target.value })} /><small className="admin-field-hint">Include the country code so the WhatsApp link opens correctly.</small></label>
+        <div className="admin-form-actions"><button type="submit" className="button button-lime" disabled={contactSaving}>{contactSaving ? 'Saving…' : 'Save contact details'}</button></div>
+      </form>}
+    </section>
     {message && <div className="admin-success" role="status">{message}</div>}{error && <div className="admin-error" role="alert">{error}</div>}
     {showForm && <section className="admin-panel admin-editor"><div className="admin-panel-heading"><div><span className="admin-kicker">{editingId !== null ? 'EDIT' : 'NEW'} {current.singular.toUpperCase()}</span><h2>{editingId !== null ? 'Edit' : 'Add'} {current.singular}</h2></div><button type="button" className="admin-quiet-button" onClick={() => setShowForm(false)}>Cancel</button></div>
       <form className="admin-form-grid" onSubmit={saveRecord}>{current.fields.map(([key, label, kind, required]) => <label className={kind === 'textarea' ? 'admin-field admin-field-wide' : 'admin-field'} key={key}>{label}
-        {kind === 'textarea' ? <textarea rows={['body', 'case_study_content', 'description'].includes(key) ? 7 : 3} value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} required={required} />
+        {kind === 'textarea' ? <><textarea rows={['body', 'case_study_content', 'description'].includes(key) ? 7 : 3} value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} required={required} />{key === 'body' && <><small className="admin-field-hint">Markdown is supported. Use ## for headings, three backticks around code, and the button below to upload inline images.</small><div className="admin-inline-upload"><label className="admin-quiet-button">Add inline image<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const id = crypto.randomUUID(); setInlineFiles((items) => [...items, { id, file }]); setForm((values) => ({ ...values, body: `${values.body || ''}${values.body ? '\n\n' : ''}![${file.name.replace(/\.[^.]+$/, '')}](__SJX_INLINE_IMAGE_${id}__)\n` })); event.target.value = ''; }} /></label><small className="admin-field-hint">JPEG, PNG, WebP · up to 8 MB each. Images are saved with this article.</small></div></>}</>
           : kind === 'checkbox' ? <span className="admin-check"><input type="checkbox" checked={Boolean(form[key])} onChange={(event) => setForm({ ...form, [key]: event.target.checked })} /> Show as featured</span>
             : kind === 'status' ? <select value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })}><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select>
-              : kind === 'image' ? <div className="admin-image-upload"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setCoverFile(event.target.files?.[0] || null)} /><small className="admin-field-hint">JPEG, PNG, or WebP · up to 8 MB</small>{(coverPreview || form.cover_image_url) && <img src={coverPreview || form.cover_image_url} alt="Project cover preview" />}</div>
+              : kind === 'image' || kind === 'article-image' ? <div className="admin-image-upload"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setCoverFile(event.target.files?.[0] || null)} /><small className="admin-field-hint">JPEG, PNG, or WebP · up to 8 MB</small>{(coverPreview || form.cover_image_url) && <img src={coverPreview || adminImageUrl(form.cover_image_url)} alt={`${current.singular} cover preview`} />}<div className="admin-inline-upload">{form.cover_image_url && <button type="button" className="admin-quiet-button" onClick={() => { setCoverFile(null); setForm((values) => ({ ...values, cover_image_url: '' })); }}>Remove cover</button>}</div></div>
               : <input type={kind} value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} required={required} min={kind === 'number' ? 0 : undefined} />}
         {key === 'slug' && <small className="admin-field-hint">Unique URL text, for example my-project-name.</small>}
       </label>)}<div className="admin-form-actions"><button type="button" className="admin-quiet-button" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="button button-lime" disabled={saving}>{saving ? 'Saving…' : editingId !== null ? 'Save changes' : `Save ${current.singular}`}</button></div></form>

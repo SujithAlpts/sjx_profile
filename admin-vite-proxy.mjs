@@ -60,12 +60,21 @@ async function handleRequest(req, url, env) {
   if (!validSession(token, sessionSecret)) return json(401, { message: 'Please sign in to the admin area.' });
   if (url.pathname === '/admin-api/session' && method === 'GET') return json(200, { authenticated: true });
 
+  if (url.pathname === '/admin-api/contact-details' && method === 'GET') return forward(env, '/contact-details', 'GET');
+  if (url.pathname === '/admin-api/contact-details' && method === 'PUT') return forward(env, '/admin/contact-details', 'PUT', await readJson(req));
+
   if (url.pathname === '/admin-api/uploads/projects' && method === 'POST') {
     if (!String(req.headers['content-type'] || '').startsWith('multipart/form-data;')) return json(415, { message: 'Send a project image upload.' });
     return forward(env, '/admin/uploads/projects', 'POST', await readRawBody(req), req.headers['content-type']);
   }
   const imageMatch = /^\/admin-api\/uploads\/projects\/([a-f0-9-]+\.(?:jpg|png|webp))$/i.exec(url.pathname);
   if (imageMatch && method === 'DELETE') return forward(env, `/admin/uploads/projects/${imageMatch[1]}`, 'DELETE');
+  if (url.pathname === '/admin-api/uploads/articles' && method === 'POST') {
+    if (!String(req.headers['content-type'] || '').startsWith('multipart/form-data;')) return json(415, { message: 'Send an article image upload.' });
+    return forward(env, '/admin/uploads/articles', 'POST', await readRawBody(req), req.headers['content-type']);
+  }
+  const articleImageMatch = /^\/admin-api\/uploads\/articles\/([a-f0-9-]+\.(?:jpg|png|webp))$/i.exec(url.pathname);
+  if (articleImageMatch && method === 'DELETE') return forward(env, `/admin/uploads/articles/${articleImageMatch[1]}`, 'DELETE');
 
   const match = /^\/admin-api\/content\/(projects|articles|services)(?:\/(\d+))?$/.exec(url.pathname);
   if (!match || !TYPES.has(match[1])) return json(404, { message: 'Admin route not found.' });

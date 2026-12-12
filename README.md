@@ -17,11 +17,10 @@ The API provides published projects, articles, and services. The frontend reads 
 
 ```bash
 npm install
-cp .env.example .env
 npm run dev
 ```
 
-The default API path is `/api/v1`. During local development, the app always calls that same-origin path and Vite proxies it to `https://sjxtec.online`, so the browser does not make a cross-origin request. In production builds, `VITE_API_BASE_URL` can point to the full API URL when the frontend and API use different domains; the API must allow that frontend origin in its `CORS_ORIGIN`.
+The default API path is `/api/v1`. During local development, Vite proxies it to the local backend at `http://127.0.0.1:4000`. Start the backend separately and keep its database SSH tunnel active (the backend currently expects MySQL at the host and port in its own `.env`; this project has used local port `3307`). Set `VITE_LOCAL_API_ORIGIN` in `.env.local` only if your local backend uses a different address. This avoids sending local development requests to the production API. In production builds, `VITE_API_BASE_URL` can point to the public API URL when the frontend and API use different domains; the API must allow that frontend origin in its `CORS_ORIGIN`.
 
 ## Build
 

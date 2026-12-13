@@ -135,8 +135,9 @@ function Home() {
   usePageMetadata(pageSEO.home);
   useEffect(() => {
     const orbit = document.querySelector('.hero-orbit');
-    const marks = [...(orbit?.querySelectorAll('.hero-orbit-mark') || [])];
-    if (!orbit || !marks.length) return undefined;
+    const planets = document.querySelector('.hero-orbit-planets');
+    const marks = [...(planets?.querySelectorAll('.hero-orbit-mark') || [])];
+    if (!orbit || !planets || !marks.length) return undefined;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const duration = () => window.matchMedia('(max-width: 700px)').matches ? 48000 : 32000;
@@ -146,19 +147,27 @@ function Home() {
     let pausedDuration = 0;
 
     const placeMarks = (time, keepAnimating = true) => {
-      // Use the untransformed border box. getBoundingClientRect() includes the
-      // extra axis-aligned area introduced by the ring's -12deg rotation.
-      const width = orbit.clientWidth;
-      const height = orbit.clientHeight;
-      // Track is inset past the 1px ring border; add half a border back so
-      // the centers follow the visible stroke's centerline precisely.
-      const rx = Math.max(0, width / 2 + 0.5);
-      const ry = Math.max(0, height / 2 + 0.5);
+      // Use the untransformed orbit box, then rotate each position by the
+      // same -12deg as the ellipse stroke. This lets each planet change depth.
+      const width = planets.clientWidth;
+      const height = planets.clientHeight;
+      const orbitWidth = orbit.clientWidth;
+      const orbitHeight = orbit.clientHeight;
+      const offsetX = (width - orbitWidth) / 2;
+      const offsetY = (height - orbitHeight) / 2;
+      const rx = Math.max(0, orbitWidth / 2 - 0.5);
+      const ry = Math.max(0, orbitHeight / 2 - 0.5);
+      const tilt = -12 * Math.PI / 180;
+      const cosTilt = Math.cos(tilt);
+      const sinTilt = Math.sin(tilt);
       const elapsed = reducedMotion.matches ? 0 : ((time - startTime - pausedDuration) % duration()) / duration();
       marks.forEach((mark, index) => {
         const angle = elapsed * Math.PI * 2 + (index * Math.PI * 2) / marks.length;
-        mark.style.left = `${width / 2 + rx * Math.cos(angle)}px`;
-        mark.style.top = `${height / 2 + ry * Math.sin(angle)}px`;
+        const x = rx * Math.cos(angle);
+        const y = ry * Math.sin(angle);
+        mark.style.left = `${offsetX + orbitWidth / 2 + x * cosTilt - y * sinTilt}px`;
+        mark.style.top = `${offsetY + orbitHeight / 2 + x * sinTilt + y * cosTilt}px`;
+        mark.style.zIndex = Math.sin(angle) > 0 ? '2' : '0';
       });
       if (keepAnimating && !reducedMotion.matches) frame = window.requestAnimationFrame(placeMarks);
     };
@@ -187,9 +196,10 @@ function Home() {
       frame = window.requestAnimationFrame(placeMarks);
     };
     const observer = new ResizeObserver(() => placeMarks(performance.now(), false));
+    observer.observe(planets);
     observer.observe(orbit);
-    orbit.addEventListener('pointerenter', onPointerEnter);
-    orbit.addEventListener('pointerleave', onPointerLeave);
+    planets.addEventListener('pointerenter', onPointerEnter);
+    planets.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibilityChange);
     reducedMotion.addEventListener?.('change', onMotionChange);
     startTime = performance.now();
@@ -198,8 +208,8 @@ function Home() {
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       observer.disconnect();
-      orbit.removeEventListener('pointerenter', onPointerEnter);
-      orbit.removeEventListener('pointerleave', onPointerLeave);
+      planets.removeEventListener('pointerenter', onPointerEnter);
+      planets.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reducedMotion.removeEventListener?.('change', onMotionChange);
     };
@@ -221,7 +231,7 @@ function Home() {
   const featured = projects.loading ? null : projects.data[0];
   return <main>
     <section className="hero">
-      <div className="hero-copy" data-reveal><div className="hero-vertical-label">Flutter &amp; Node.js developer</div><Eyebrow>Mobile products &amp; APIs</Eyebrow><div className="hero-title-orbit"><div className="hero-orbit"><div className="hero-orbit-track" role="img" aria-label="Orbiting company emblems: MotoXchange, RZQuick, Alp-Ts, and CourseNidhi">{companyOrbitLogos.map((company) => <span className="hero-orbit-mark" key={company.name}><img src={company.src} alt="" /></span>)}</div></div><h1>I build digital products that <span className="hero-phrase">move people<span className="hero-dot">.</span></span></h1></div><p className="hero-lede">I’m Sujith — a Flutter and Node.js developer building mobile apps, APIs, and the integrations that bring products together.</p><div className="hero-actions"><Link className="button button-lime" to="/work">Explore my work <ArrowUpRight size={18} weight="bold" /></Link><Link className="button button-outline" to="/about">A little about me <ArrowRight size={17} weight="bold" /></Link></div><div className="hero-note"><span className="status-pulse" /> Available for thoughtful projects</div></div>
+      <div className="hero-copy" data-reveal><div className="hero-vertical-label">Flutter &amp; Node.js developer</div><Eyebrow>Mobile products &amp; APIs</Eyebrow><div className="hero-title-orbit"><div className="hero-orbit" aria-hidden="true" /><div className="hero-orbit-planets" role="img" aria-label="Orbiting company emblems: MotoXchange, RZQuick, Alp-Ts, and CourseNidhi">{companyOrbitLogos.map((company) => <span className="hero-orbit-mark" key={company.name}><img src={company.src} alt="" /></span>)}</div><h1>I build digital products that <span className="hero-phrase">move people<span className="hero-dot">.</span></span></h1></div><p className="hero-lede">I’m Sujith — a Flutter and Node.js developer building mobile apps, APIs, and the integrations that bring products together.</p><div className="hero-actions"><Link className="button button-lime" to="/work">Explore my work <ArrowUpRight size={18} weight="bold" /></Link><Link className="button button-outline" to="/about">A little about me <ArrowRight size={17} weight="bold" /></Link></div><div className="hero-note"><span className="status-pulse" /> Available for thoughtful projects</div></div>
       <div className="hero-visual" data-reveal style={{ '--reveal-delay': '140ms' }}><div className="hero-dark-panel" /><div className="hero-lime-panel" /><article className="hero-project-preview"><div className="preview-browser-bar"><span className="browser-dots"><i /><i /><i /></span><span className="preview-domain">{featured?.slug ? `${featured.slug}.studio` : 'selected-work.studio'}</span><ArrowUpRight size={15} /></div><div className="preview-site-nav"><span>S.</span><span>Work&nbsp;&nbsp;&nbsp; Studio&nbsp;&nbsp;&nbsp; Journal</span><span>Contact</span></div><div className="preview-image"><img src={featured?.cover_image_url || '/assets/terrain-project.jpg'} alt={featured ? featured.title : 'Monochrome architecture opening onto a mountain horizon'} /></div><div className="preview-content"><div><span className="preview-kicker">{featured ? (featured.category || 'Featured project') : 'Portfolio preview'}</span><h2>{featured?.title || 'Your next project, made real.'}</h2><p>{featured?.summary || 'A considered digital experience, shaped around people and built to last.'}</p></div><Link to={featured ? `/work/${featured.slug}` : '/work'} aria-label={featured ? `View ${featured.title}` : 'Explore selected work'}><ArrowUpRight size={18} /></Link></div></article></div>
     </section>
     <div className="wrap api-status-wrap"><Notice message={apiMessage} /></div>

@@ -56,6 +56,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-copy { position: relative; z-index: 2; align-self: center; padding: 75px 30px 75px max(64px, calc((100vw - 1320px) / 2)); }
 .hero-vertical-label { position: absolute; top: 50%; left: max(16px, calc((100vw - 1370px) / 2)); writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); font-size: 9px; font-weight: 700; letter-spacing: .27em; text-transform: uppercase; }
 .hero h1, .page-intro h1, .contact-copy h1, .not-found h1 { max-width: 670px; margin: 25px 0 22px; font: 700 clamp(60px, 6.7vw, 96px)/.91 var(--display); letter-spacing: -.075em; }
+.hero-title-orbit { position: relative; isolation: isolate; width: min(100%, 690px); }
+.hero-title-orbit h1 { position: relative; z-index: 1; margin-block: 70px 110px; }
+.hero-orbit { position: absolute; z-index: 0; top: 50%; left: 50%; width: min(165%, 760px); height: clamp(220px, 26vw, 290px); border: 1px solid rgba(119, 148, 30, .42); border-radius: 50%; transform: translate(-50%, -50%) rotate(-12deg); pointer-events: none; }
+.hero-orbit-track { position: absolute; inset: 0; overflow: visible; }
+.hero-orbit-mark { position: absolute; display: grid; place-items: center; width: 54px; height: 54px; padding: 7px; border: 1px solid #e7e7e2; border-radius: 50%; background: #fff; box-shadow: 0 5px 16px rgba(0,0,0,.12); transform: translate(-50%, -50%); pointer-events: auto; }
+.hero-orbit-mark img { display: block; width: 100%; height: 100%; object-fit: contain; transform: rotate(12deg); }
+.hero-title-orbit:hover .hero-orbit-mark { animation-play-state: paused; }
 .hero-phrase { white-space: nowrap; }
 .hero-dot { color: #94bd00; }
 .marker { position: relative; z-index: 0; display: inline; white-space: nowrap; }
@@ -302,7 +309,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero { min-height: 555px; grid-template-columns: 1fr 1fr; }
   .hero-copy { padding-left: max(48px, calc((100vw - 850px) / 2)); padding-right: 18px; }
   .hero-vertical-label { left: 16px; }
-  .hero h1 { font-size: clamp(54px,7.2vw,76px); }
+  .hero h1 { font-size: clamp(52px,5.7vw,60px); }
+  .hero-orbit { width: min(165%, 720px); height: clamp(210px, 27vw, 270px); }
+  .hero-orbit-mark { width: 48px; height: 48px; padding: 6px; }
   .hero-visual { min-height: 555px; }
   .hero-project-preview { width: 88%; }
   .section-heading { grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -333,8 +342,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .header-cta { padding: 10px 13px; font-size: 10px; }
   .hero { grid-template-columns: 1fr; min-height: 0; }
   .hero-copy { padding: 56px 24px 35px 42px; }
-  .hero-vertical-label { left: 14px; font-size: 8px; }
-  .hero h1 { max-width: 520px; margin: 19px 0 17px; font-size: clamp(53px,13.7vw,76px); }
+  .hero-vertical-label { display: none; }
+  .hero h1 { max-width: 520px; margin: 19px 0 17px; font-size: clamp(42px,9vw,58px); }
+  .hero-title-orbit { width: 100%; }
+  .hero-title-orbit h1 { margin-block: 90px 100px; }
+  .hero-orbit { width: min(150%, 440px); height: clamp(210px, 58vw, 270px); }
+  .hero-orbit-mark { width: 38px; height: 38px; padding: 5px; }
   .hero-phrase { white-space: normal; }
   .hero-lede { max-width: 460px; font-size: 14px; }
   .hero-actions { gap: 9px; }
@@ -419,6 +432,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .full-field, .form-message, .submit-button { grid-column: auto; }
   .not-found { min-height: 64vh; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   [data-reveal] { opacity: 1; transform: none; }

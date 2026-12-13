@@ -8,4 +8,6 @@ When implementing from a selected generated mock, treat that image as the source
 
 The private `/admin` route follows the selected black, white, and neon-lime visual system, uses no animation, and stays out of public navigation. Keep the route direct-entry only; its management controls remain inside the private page.
 
+The home hero may show cropped company emblem logos orbiting the existing headline on a slightly tilted ellipse. Keep the headline readable, use the supplied brand marks, and respect reduced-motion preferences.
+
 Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.

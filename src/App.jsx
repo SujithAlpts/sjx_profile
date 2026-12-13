@@ -25,6 +25,12 @@ const demoServices = [
   { id: 's2', title: 'Product development', slug: 'product-development', summary: 'From an idea to a useful, reliable product.', description: 'Shape a focused product experience, then build and refine it with care.' },
   { id: 's3', title: 'Technical support', slug: 'technical-support', summary: 'Integrations, improvements, and ongoing care.', description: 'Practical technical help for improving an existing product and keeping it moving.' },
 ];
+const companyOrbitLogos = [
+  { name: 'MotoXchange', src: '/assets/company-logos/motoxchange.png' },
+  { name: 'RZQuick', src: '/assets/company-logos/rzquick.png' },
+  { name: 'Alp-Ts', src: '/assets/company-logos/alpts.png' },
+  { name: 'CourseNidhi', src: '/assets/company-logos/coursenidhi.png' },
+];
 const fallbackProjects = import.meta.env.DEV ? demoProjects : [];
 const fallbackArticles = import.meta.env.DEV ? demoArticles : [];
 const fallbackServices = import.meta.env.DEV ? demoServices : [];
@@ -127,6 +133,77 @@ function Notice({ message }) { return message ? <div className="api-notice" role
 
 function Home() {
   usePageMetadata(pageSEO.home);
+  useEffect(() => {
+    const orbit = document.querySelector('.hero-orbit');
+    const marks = [...(orbit?.querySelectorAll('.hero-orbit-mark') || [])];
+    if (!orbit || !marks.length) return undefined;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const duration = () => window.matchMedia('(max-width: 700px)').matches ? 48000 : 32000;
+    let frame = 0;
+    let startTime = null;
+    let pausedAt = null;
+    let pausedDuration = 0;
+
+    const placeMarks = (time, keepAnimating = true) => {
+      // Use the untransformed border box. getBoundingClientRect() includes the
+      // extra axis-aligned area introduced by the ring's -12deg rotation.
+      const width = orbit.clientWidth;
+      const height = orbit.clientHeight;
+      // Track is inset past the 1px ring border; add half a border back so
+      // the centers follow the visible stroke's centerline precisely.
+      const rx = Math.max(0, width / 2 + 0.5);
+      const ry = Math.max(0, height / 2 + 0.5);
+      const elapsed = reducedMotion.matches ? 0 : ((time - startTime - pausedDuration) % duration()) / duration();
+      marks.forEach((mark, index) => {
+        const angle = elapsed * Math.PI * 2 + (index * Math.PI * 2) / marks.length;
+        mark.style.left = `${width / 2 + rx * Math.cos(angle)}px`;
+        mark.style.top = `${height / 2 + ry * Math.sin(angle)}px`;
+      });
+      if (keepAnimating && !reducedMotion.matches) frame = window.requestAnimationFrame(placeMarks);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!reducedMotion.matches && !pausedAt) {
+        frame = window.requestAnimationFrame(placeMarks);
+      }
+    };
+    const onMotionChange = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(placeMarks);
+    };
+    const onPointerEnter = () => {
+      if (pausedAt !== null) return;
+      pausedAt = performance.now();
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const onPointerLeave = () => {
+      if (pausedAt === null) return;
+      pausedDuration += performance.now() - pausedAt;
+      pausedAt = null;
+      frame = window.requestAnimationFrame(placeMarks);
+    };
+    const observer = new ResizeObserver(() => placeMarks(performance.now(), false));
+    observer.observe(orbit);
+    orbit.addEventListener('pointerenter', onPointerEnter);
+    orbit.addEventListener('pointerleave', onPointerLeave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    reducedMotion.addEventListener?.('change', onMotionChange);
+    startTime = performance.now();
+    frame = window.requestAnimationFrame(placeMarks);
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      orbit.removeEventListener('pointerenter', onPointerEnter);
+      orbit.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      reducedMotion.removeEventListener?.('change', onMotionChange);
+    };
+  }, []);
   const projects = useApi('/projects?page=1&limit=3', fallbackProjects);
   const articles = useApi('/articles?page=1&limit=3', fallbackArticles);
   const services = useApi('/services?page=1&limit=3', fallbackServices);
@@ -144,7 +221,7 @@ function Home() {
   const featured = projects.loading ? null : projects.data[0];
   return <main>
     <section className="hero">
-      <div className="hero-copy" data-reveal><div className="hero-vertical-label">Flutter &amp; Node.js developer</div><Eyebrow>Mobile products &amp; APIs</Eyebrow><h1>I build digital products that <span className="hero-phrase">move people<span className="hero-dot">.</span></span></h1><p className="hero-lede">I’m Sujith — a Flutter and Node.js developer building mobile apps, APIs, and the integrations that bring products together.</p><div className="hero-actions"><Link className="button button-lime" to="/work">Explore my work <ArrowUpRight size={18} weight="bold" /></Link><Link className="button button-outline" to="/about">A little about me <ArrowRight size={17} weight="bold" /></Link></div><div className="hero-note"><span className="status-pulse" /> Available for thoughtful projects</div></div>
+      <div className="hero-copy" data-reveal><div className="hero-vertical-label">Flutter &amp; Node.js developer</div><Eyebrow>Mobile products &amp; APIs</Eyebrow><div className="hero-title-orbit"><div className="hero-orbit"><div className="hero-orbit-track" role="img" aria-label="Orbiting company emblems: MotoXchange, RZQuick, Alp-Ts, and CourseNidhi">{companyOrbitLogos.map((company) => <span className="hero-orbit-mark" key={company.name}><img src={company.src} alt="" /></span>)}</div></div><h1>I build digital products that <span className="hero-phrase">move people<span className="hero-dot">.</span></span></h1></div><p className="hero-lede">I’m Sujith — a Flutter and Node.js developer building mobile apps, APIs, and the integrations that bring products together.</p><div className="hero-actions"><Link className="button button-lime" to="/work">Explore my work <ArrowUpRight size={18} weight="bold" /></Link><Link className="button button-outline" to="/about">A little about me <ArrowRight size={17} weight="bold" /></Link></div><div className="hero-note"><span className="status-pulse" /> Available for thoughtful projects</div></div>
       <div className="hero-visual" data-reveal style={{ '--reveal-delay': '140ms' }}><div className="hero-dark-panel" /><div className="hero-lime-panel" /><article className="hero-project-preview"><div className="preview-browser-bar"><span className="browser-dots"><i /><i /><i /></span><span className="preview-domain">{featured?.slug ? `${featured.slug}.studio` : 'selected-work.studio'}</span><ArrowUpRight size={15} /></div><div className="preview-site-nav"><span>S.</span><span>Work&nbsp;&nbsp;&nbsp; Studio&nbsp;&nbsp;&nbsp; Journal</span><span>Contact</span></div><div className="preview-image"><img src={featured?.cover_image_url || '/assets/terrain-project.jpg'} alt={featured ? featured.title : 'Monochrome architecture opening onto a mountain horizon'} /></div><div className="preview-content"><div><span className="preview-kicker">{featured ? (featured.category || 'Featured project') : 'Portfolio preview'}</span><h2>{featured?.title || 'Your next project, made real.'}</h2><p>{featured?.summary || 'A considered digital experience, shaped around people and built to last.'}</p></div><Link to={featured ? `/work/${featured.slug}` : '/work'} aria-label={featured ? `View ${featured.title}` : 'Explore selected work'}><ArrowUpRight size={18} /></Link></div></article></div>
     </section>
     <div className="wrap api-status-wrap"><Notice message={apiMessage} /></div>

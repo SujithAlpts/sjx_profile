@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import AdminPage from './AdminPage.jsx';
 import { articleSEO, pageSEO, projectSEO, usePageMetadata } from './seo.js';
@@ -71,6 +71,24 @@ function useApi(path, fallback) {
 
 export function App() {
   const location = useLocation();
+  const lastTrackedPath = useRef(null);
+  useEffect(() => {
+    const currentPath = location.pathname;
+    const previousPath = lastTrackedPath.current;
+    lastTrackedPath.current = currentPath;
+    if (!previousPath || previousPath === currentPath || currentPath.startsWith('/admin')) return undefined;
+
+    const timer = window.setTimeout(() => {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'sjx_virtual_page_view',
+        page_path: currentPath,
+        page_title: document.title,
+        page_location: `${window.location.origin}${currentPath}`,
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname]);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (document.documentElement.classList.contains('prerendered')) {
